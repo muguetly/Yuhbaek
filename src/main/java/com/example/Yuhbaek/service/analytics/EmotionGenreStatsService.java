@@ -79,9 +79,7 @@ public class EmotionGenreStatsService {
                 int rawEmotionId = ((Number) row[0]).intValue();
                 long value = ((Number) row[1]).longValue();
 
-                // 숫자 id를 사람이 읽을 수 있는 감정 라벨로 변환
-                String label = EmotionType.fromId(rawEmotionId).getLabel();
-
+                String label = EmotionType.fromId(rawEmotionId).name();
                 slices.add(new DonutSliceDto(label, value));
             }
 

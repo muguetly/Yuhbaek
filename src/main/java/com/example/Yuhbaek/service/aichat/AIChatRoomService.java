@@ -4,13 +4,15 @@ import com.example.Yuhbaek.dto.aichat.CreateRoomRequest;
 import com.example.Yuhbaek.dto.aichat.RoomListItemResponse;
 import com.example.Yuhbaek.entity.aichat.AIChatRoom;
 import com.example.Yuhbaek.entity.aichat.RoomStatus;
+import com.example.Yuhbaek.entity.analytics.EmotionType;
 import com.example.Yuhbaek.entity.catalog.AllBook;
 import com.example.Yuhbaek.repository.aichat.AIChatMessageRepository;
 import com.example.Yuhbaek.repository.aichat.AIChatRoomRepository;
 import com.example.Yuhbaek.repository.aichat.AIChatSessionRepository;
-import com.example.Yuhbaek.repository.analytics.EmotionLogRepository;
 import com.example.Yuhbaek.repository.analytics.ThinkingStyleScoreRepository;
 import com.example.Yuhbaek.repository.catalog.BookSerchRepository;
+import com.example.Yuhbaek.repository.analytics.EmotionLogRepository;
+import com.example.Yuhbaek.service.analytics.EmotionLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,21 +27,38 @@ public class AIChatRoomService {
     private final BookSerchRepository bookRepository;
     private final AIChatMessageRepository messageRepository;
     private final AIChatSessionRepository sessionRepository;
-    private final EmotionLogRepository emotionLogRepository;
     private final ThinkingStyleScoreRepository thinkingStyleScoreRepository;
+    private final EmotionLogService emotionLogService;
+    private final EmotionLogRepository emotionLogRepository;
 
     @Transactional
     public Long createOrGetRoom(Long userId, CreateRoomRequest request) {
+        if (!EmotionType.isValid(request.getEmotionId())) {
+            throw new IllegalArgumentException("유효하지 않은 emotionId입니다.");
+        }
+
         AllBook book = bookRepository.findByIsbn(request.getIsbn())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 도서입니다. 먼저 도서를 저장해주세요."));
 
         AIChatRoom room = new AIChatRoom();
         room.setUserId(userId);
         room.setBook(book);
+
+        // 방 생성 당시 장르를 room에 고정 저장
+        room.setGenre(
+                request.getGenre() == null || request.getGenre().isBlank()
+                        ? "기타"
+                        : request.getGenre().trim()
+        );
+
         room.setStatus(RoomStatus.IN_PROGRESS);
         room.setRoomTitle(generateNextRoomTitle(userId, book.getId(), book.getTitle()));
 
         AIChatRoom saved = roomRepository.save(room);
+
+        // 방 생성 시 선택한 감정 저장
+        emotionLogService.save(userId, saved.getRoomId(), request.getEmotionId());
+
         return saved.getRoomId();
     }
 
@@ -58,7 +77,7 @@ public class AIChatRoomService {
                         .bookId(room.getBook().getId())
                         .title(room.getRoomTitle())
                         .coverUrl(room.getBook().getCoverUrl())
-                        .genre(room.getBook().getGenre())
+                        .genre(room.getGenre())
                         .build())
                 .toList();
     }

@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 import java.util.Map;
 
@@ -50,6 +51,16 @@ public class BookController {
             @RequestParam @NotBlank String isbn
     ) {
         BookGenreResponse data = bookGenreService.getGenreByIsbn(isbn);
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "data", data
+        ));
+    }
+
+    @Operation(summary = "사용 가능한 장르 목록", description = "독서 성향 분석 드롭다운에 사용할 장르 목록을 반환합니다.")
+    @GetMapping("/genres")
+    public ResponseEntity<?> getGenres() {
+        List<String> data = catalogService.getAvailableGenres();
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "data", data
