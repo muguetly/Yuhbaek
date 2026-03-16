@@ -4,8 +4,10 @@ import com.example.Yuhbaek.config.Home.KakaoApiConfig;
 import com.example.Yuhbaek.dto.Home.*;
 import com.example.Yuhbaek.entity.Home.Book;
 import com.example.Yuhbaek.entity.Home.SearchKeyword;
+import com.example.Yuhbaek.entity.SignUp.UserEntity;
 import com.example.Yuhbaek.repository.Home.HomeBookRepository;
 import com.example.Yuhbaek.repository.Home.SearchKeywordRepository;
+import com.example.Yuhbaek.repository.SignUp.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -28,15 +30,16 @@ public class BookSearchService {
     private final KakaoApiConfig kakaoApiConfig;
     private final HomeBookRepository homeBookRepository;
     private final SearchKeywordRepository searchKeywordRepository;
-    private final SearchKeywordService searchKeywordService; // 추가
+    private final SearchKeywordService searchKeywordService;
+    private final UserRepository userRepository; // 추가
 
     /**
      * 카카오 API로 책 검색
      */
-    public BookSearchResponse searchBooks(BookSearchRequest request) {
+    public BookSearchResponse searchBooks(Long userId, BookSearchRequest request) { // userId 추가
         try {
-            // 검색어 저장/업데이트 (SearchKeywordService로 변경)
-            searchKeywordService.saveSearchKeyword(request.getQuery());
+            // 검색어 저장/업데이트 - userId 같이 넘김
+            searchKeywordService.saveSearchKeyword(userId, request.getQuery());
 
             // 카카오 API 호출
             KakaoBookSearchResponse kakaoResponse = webClient.get()
@@ -98,7 +101,8 @@ public class BookSearchService {
                             .size(1)
                             .build();
 
-                    BookSearchResponse searchResponse = searchBooks(searchRequest);
+                    // ISBN 조회는 userId 불필요하므로 null 처리
+                    BookSearchResponse searchResponse = searchBooks(null, searchRequest);
 
                     if (searchResponse.getBooks().isEmpty()) {
                         throw new IllegalArgumentException("해당 ISBN의 책을 찾을 수 없습니다");
@@ -204,7 +208,7 @@ public class BookSearchService {
     }
 
     /**
-     * 인기 검색어 조회
+     * 인기 검색어 조회 (전체 사용자 기준 유지)
      */
     @Transactional(readOnly = true)
     public List<SearchKeywordResponse> getPopularKeywords(int limit) {
@@ -217,12 +221,15 @@ public class BookSearchService {
     }
 
     /**
-     * 최신 검색어 조회
+     * 최신 검색어 조회 (사용자별)
      */
     @Transactional(readOnly = true)
-    public List<SearchKeywordResponse> getRecentKeywords(int limit) {
+    public List<SearchKeywordResponse> getRecentKeywords(Long userId, int limit) { // userId 추가
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+
         List<SearchKeyword> keywords = searchKeywordRepository
-                .findTopByLastSearchedAt(PageRequest.of(0, limit));
+                .findRecentByUser(user, PageRequest.of(0, limit));
 
         return keywords.stream()
                 .map(this::convertToKeywordResponse)

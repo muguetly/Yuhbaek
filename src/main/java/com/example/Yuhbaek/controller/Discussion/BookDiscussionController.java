@@ -458,8 +458,10 @@ public class BookDiscussionController {
     /**
      * 준비 상태 토글
      */
-    @Operation(summary = "준비 상태 토글",
-            description = "참여자의 준비 상태를 변경합니다. 모든 참여자가 준비되면 토론이 시작됩니다.")
+    @Operation(
+            summary = "준비 상태 토글",
+            description = "참여자의 준비 상태를 변경합니다. 시작 10분 전부터 현재 대기방 참여자 전원이 준비되면 즉시 시작되며, 시작 시간이 되면 준비 여부와 관계없이 시작됩니다."
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "준비 상태 변경 성공"),
             @ApiResponse(responseCode = "404", description = "토론방 또는 사용자를 찾을 수 없음")
@@ -477,7 +479,7 @@ public class BookDiscussionController {
 
             Map<String, Object> result = new HashMap<>();
             result.put("success", true);
-            result.put("message", response.getIsReady() ? "준비 완료" : "준비 취소");
+            result.put("message", "준비 상태가 변경되었습니다");
             result.put("data", response);
 
             return ResponseEntity.ok(result);

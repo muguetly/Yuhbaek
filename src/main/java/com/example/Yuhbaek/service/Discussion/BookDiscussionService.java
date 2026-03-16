@@ -30,18 +30,16 @@ public class BookDiscussionService {
     private final DiscussionMessageRepository messageRepository;
     private final UserRepository userRepository;
     private final SimpMessageSendingOperations messagingTemplate;
-    private final ReadCompletionService readCompletionService; // ✅ 완독 서비스 추가
+    private final ReadCompletionService readCompletionService;
 
     /**
      * 토론방 생성
      */
     @Transactional
     public BookDiscussionRoomResponse createDiscussionRoom(BookDiscussionCreateRequest request) {
-        // 방장 조회
         UserEntity host = userRepository.findById(request.getHostId())
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
 
-        // 토론방 생성
         BookDiscussionRoom discussionRoom = BookDiscussionRoom.builder()
                 .bookTitle(request.getBookTitle())
                 .bookAuthor(request.getBookAuthor())
@@ -50,18 +48,16 @@ public class BookDiscussionService {
                 .bookPublisher(request.getBookPublisher())
                 .description(request.getDescription())
                 .maxParticipants(request.getMaxParticipants())
-                .currentParticipants(1) // 방장이 자동으로 참여
+                .currentParticipants(1)
                 .discussionStartTime(request.getDiscussionStartTime())
+                .estimatedDurationMinutes(request.getEstimatedDurationMinutes())
                 .status(BookDiscussionRoom.DiscussionStatus.WAITING)
                 .host(host)
                 .build();
 
-        // ✅ 대화 규칙 설정
         discussionRoom.setDiscussionRules(request.getDiscussionRules());
-
         BookDiscussionRoom savedRoom = discussionRoomRepository.save(discussionRoom);
 
-        // 방장을 참여자로 자동 추가
         DiscussionParticipant hostParticipant = DiscussionParticipant.builder()
                 .discussionRoom(savedRoom)
                 .user(host)
@@ -71,7 +67,6 @@ public class BookDiscussionService {
                 .build();
         participantRepository.save(hostParticipant);
 
-        // 시스템 메시지 추가 (토론방 생성)
         DiscussionMessage systemMessage = DiscussionMessage.builder()
                 .discussionRoom(savedRoom)
                 .user(host)
@@ -80,7 +75,6 @@ public class BookDiscussionService {
                 .build();
         messageRepository.save(systemMessage);
 
-        // ✅ 규칙 안내 메시지 추가
         String rulesMessage = "📌 이 토론방의 규칙: " + String.join(", ", request.getDiscussionRules());
         DiscussionMessage rulesSystemMessage = DiscussionMessage.builder()
                 .discussionRoom(savedRoom)
@@ -90,8 +84,17 @@ public class BookDiscussionService {
                 .build();
         messageRepository.save(rulesSystemMessage);
 
-        log.info("토론방 생성 완료 - ID: {}, 도서: {}, 방장: {}, 규칙: {}",
-                savedRoom.getId(), savedRoom.getBookTitle(), host.getUserId(), request.getDiscussionRules());
+        DiscussionMessage durationMessage = DiscussionMessage.builder()
+                .discussionRoom(savedRoom)
+                .user(host)
+                .type(DiscussionMessage.MessageType.SYSTEM)
+                .content("⏱ 예상 토론 시간: " + request.getEstimatedDurationMinutes() + "분")
+                .build();
+        messageRepository.save(durationMessage);
+
+        log.info("토론방 생성 완료 - ID: {}, 도서: {}, 방장: {}, 규칙: {}, 예상시간: {}분",
+                savedRoom.getId(), savedRoom.getBookTitle(), host.getUserId(),
+                request.getDiscussionRules(), request.getEstimatedDurationMinutes());
 
         return convertToResponse(savedRoom);
     }
@@ -140,7 +143,7 @@ public class BookDiscussionService {
     }
 
     /**
-     * 참여 가능한 토론방 목록 조회 (정원이 남아있는 방)
+     * 참여 가능한 토론방 목록 조회
      */
     @Transactional(readOnly = true)
     public List<BookDiscussionRoomResponse> getAvailableRooms() {
@@ -332,11 +335,10 @@ public class BookDiscussionService {
                 .content(readyMessage)
                 .build();
         DiscussionMessage savedSystemMessage = messageRepository.save(systemMessage);
+        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(savedSystemMessage));
 
-        DiscussionMessageDto messageDto = convertToMessageDto(savedSystemMessage);
-        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, messageDto);
-
-        if (discussionRoom.areAllParticipantsReady()) {
+        // ✅ 시작 10분 전 이내 + 모든 참여자 레디 → 시작
+        if (discussionRoom.areAllParticipantsReady() && discussionRoom.isWithinTenMinutesBeforeStart()) {
             discussionRoom.updateStatus();
             discussionRoomRepository.save(discussionRoom);
 
@@ -347,11 +349,9 @@ public class BookDiscussionService {
                     .content("모든 참여자가 준비되었습니다. 토론을 시작합니다!")
                     .build();
             DiscussionMessage savedStartMessage = messageRepository.save(startMessage);
+            messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(savedStartMessage));
 
-            DiscussionMessageDto startMessageDto = convertToMessageDto(savedStartMessage);
-            messagingTemplate.convertAndSend("/topic/discussion/" + roomId, startMessageDto);
-
-            log.info("모든 참여자 준비 완료 - 토론 자동 시작: {}", roomId);
+            log.info("모든 참여자 준비 완료 + 10분 전 - 토론 자동 시작: {}", roomId);
         }
 
         return ParticipantReadyResponse.builder()
@@ -389,9 +389,7 @@ public class BookDiscussionService {
                 .content("방장이 토론을 시작했습니다!")
                 .build();
         DiscussionMessage savedStartMessage = messageRepository.save(startMessage);
-
-        DiscussionMessageDto messageDto = convertToMessageDto(savedStartMessage);
-        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, messageDto);
+        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(savedStartMessage));
 
         log.info("강제 시작 - 토론방 ID: {}, 방장: {}", roomId, discussionRoom.getHost().getUserId());
 
@@ -421,29 +419,24 @@ public class BookDiscussionService {
     }
 
     /**
-     * ✅ 토론방 종료 (방장만 가능) + 참여자 전원 완독 처리
+     * 토론방 종료 (방장만 가능) + 참여자 전원 완독 처리
      */
     @Transactional
     public void finishDiscussionRoom(Long roomId, Long userId) {
-
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
 
-        // 방장 확인
         if (!discussionRoom.getHost().getId().equals(userId)) {
             throw new IllegalStateException("방장만 토론방을 종료할 수 있습니다");
         }
 
-        // 이미 종료된 방 확인
         if (discussionRoom.getStatus() == BookDiscussionRoom.DiscussionStatus.FINISHED) {
             throw new IllegalStateException("이미 종료된 토론방입니다");
         }
 
-        // 토론방 종료
         discussionRoom.finish();
         discussionRoomRepository.save(discussionRoom);
 
-        // 종료 시스템 메시지
         DiscussionMessage finishMessage = DiscussionMessage.builder()
                 .discussionRoom(discussionRoom)
                 .user(discussionRoom.getHost())
@@ -451,15 +444,12 @@ public class BookDiscussionService {
                 .content("토론이 종료되었습니다.")
                 .build();
         messageRepository.save(finishMessage);
+        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(finishMessage));
 
-        // WebSocket 브로드캐스트
-        DiscussionMessageDto messageDto = convertToMessageDto(finishMessage);
-        messagingTemplate.convertAndSend("/topic/discussion/" + roomId, messageDto);
-
-        // 활성 참여자 전원 완독 처리 (ISBN 있을 때만)
         if (discussionRoom.getBookIsbn() != null && !discussionRoom.getBookIsbn().isBlank()) {
+            // ✅ 방장 포함 전체 참여자 완독 처리
             List<DiscussionParticipant> participants =
-                    participantRepository.findByDiscussionRoomAndIsActiveTrue(discussionRoom);
+                    participantRepository.findByDiscussionRoom(discussionRoom);
 
             participants.forEach(participant -> {
                 readCompletionService.markAsCompleted(
@@ -493,6 +483,8 @@ public class BookDiscussionService {
                 .maxParticipants(discussionRoom.getMaxParticipants())
                 .currentParticipants(discussionRoom.getCurrentParticipants())
                 .discussionStartTime(discussionRoom.getDiscussionStartTime())
+                .estimatedDurationMinutes(discussionRoom.getEstimatedDurationMinutes())
+                .estimatedEndTime(discussionRoom.getEstimatedEndTime())
                 .status(discussionRoom.getStatus().name())
                 .discussionRules(discussionRoom.getDiscussionRulesList())
                 .host(BookDiscussionRoomResponse.HostInfo.builder()

@@ -39,4 +39,6 @@ public interface DiscussionParticipantRepository extends JpaRepository<Discussio
      * 특정 토론방의 모든 참여자 조회 (퇴장한 사람 포함)
      */
     List<DiscussionParticipant> findByDiscussionRoomOrderByJoinedAtAsc(BookDiscussionRoom discussionRoom);
+
+    List<DiscussionParticipant> findByDiscussionRoom(BookDiscussionRoom discussionRoom);
 }

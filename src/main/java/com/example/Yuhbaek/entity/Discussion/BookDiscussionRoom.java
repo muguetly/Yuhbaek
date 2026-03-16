@@ -25,7 +25,6 @@ public class BookDiscussionRoom {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 선택한 도서 정보
     @Column(nullable = false, length = 500)
     private String bookTitle;
 
@@ -41,7 +40,6 @@ public class BookDiscussionRoom {
     @Column(length = 500)
     private String bookPublisher;
 
-    // 토론방 정보
     @Column(length = 500)
     private String description;
 
@@ -54,11 +52,13 @@ public class BookDiscussionRoom {
     @Column(nullable = false)
     private LocalDateTime discussionStartTime;
 
+    @Column(nullable = false)
+    private Integer estimatedDurationMinutes;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private DiscussionStatus status = DiscussionStatus.WAITING;
 
-    // ✅ 새로 추가: 대화 규칙/스타일 (최소 1개, 최대 4개)
     @Column(columnDefinition = "JSON")
     private String discussionRules;
 
@@ -82,16 +82,12 @@ public class BookDiscussionRoom {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    // 토론방 상태 Enum
     public enum DiscussionStatus {
-        WAITING,     // 대기 중 (시작 시간 전 또는 준비 중)
-        IN_PROGRESS, // 진행 중 (시작됨)
-        FINISHED     // 종료됨
+        WAITING,
+        IN_PROGRESS,
+        FINISHED
     }
 
-    /**
-     * ✅ 대화 규칙 설정 메서드
-     */
     public void setDiscussionRules(List<String> rules) {
         if (rules == null || rules.isEmpty()) {
             throw new IllegalArgumentException("대화 규칙은 최소 1개 이상 설정해야 합니다");
@@ -107,9 +103,6 @@ public class BookDiscussionRoom {
         }
     }
 
-    /**
-     * ✅ 대화 규칙 조회 메서드
-     */
     public List<String> getDiscussionRulesList() {
         if (discussionRules == null || discussionRules.isEmpty()) {
             return new ArrayList<>();
@@ -122,25 +115,16 @@ public class BookDiscussionRoom {
         }
     }
 
-    /**
-     * 참여자 증가
-     */
     public void incrementParticipants() {
         this.currentParticipants++;
     }
 
-    /**
-     * 참여자 감소
-     */
     public void decrementParticipants() {
         if (this.currentParticipants > 0) {
             this.currentParticipants--;
         }
     }
 
-    /**
-     * 방이 가득 찼는지 확인
-     */
     public boolean isFull() {
         return this.currentParticipants >= this.maxParticipants;
     }
@@ -154,15 +138,22 @@ public class BookDiscussionRoom {
     }
 
     /**
-     * ✅ 모든 참여자가 준비 완료했는지 확인
+     * 시작 10분 전인지 확인
+     */
+    public boolean isWithinTenMinutesBeforeStart() {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime tenMinutesBefore = this.discussionStartTime.minusMinutes(10);
+        return !now.isBefore(tenMinutesBefore);
+    }
+
+    /**
+     * 모든 참여자가 준비 완료했는지 확인
      */
     public boolean areAllParticipantsReady() {
-        // 활성 참여자가 없으면 false
         if (this.participants.isEmpty()) {
             return false;
         }
 
-        // 활성 참여자 중 한 명이라도 준비 안 됐으면 false
         long activeCount = this.participants.stream()
                 .filter(DiscussionParticipant::getIsActive)
                 .count();
@@ -172,17 +163,17 @@ public class BookDiscussionRoom {
                 .filter(DiscussionParticipant::getIsReady)
                 .count();
 
-        // 모든 활성 참여자가 준비 완료
         return activeCount > 0 && activeCount == readyCount;
     }
 
     /**
-     * ✅ 토론 시작 가능 여부 확인
-     * 조건 1: 모든 참여자 준비 완료
-     * 조건 2: 예약 시간 도달
+     * 토론 시작 가능 여부 확인
+     * 조건 1: 시작 10분 전 이내 AND 모든 활성 참여자 준비 완료
+     * 조건 2: 시작 시간 도달 → 자동 시작
      */
     public boolean canStart() {
-        return areAllParticipantsReady() || isScheduledTimeReached();
+        return (isWithinTenMinutesBeforeStart() && areAllParticipantsReady())
+                || isScheduledTimeReached();
     }
 
     /**
@@ -190,10 +181,9 @@ public class BookDiscussionRoom {
      */
     public void updateStatus() {
         if (this.status == DiscussionStatus.FINISHED) {
-            return; // 이미 종료된 방은 상태 변경 안함
+            return;
         }
 
-        // 시작 가능 조건 확인
         if (canStart()) {
             this.status = DiscussionStatus.IN_PROGRESS;
         } else {
@@ -202,7 +192,7 @@ public class BookDiscussionRoom {
     }
 
     /**
-     * ✅ 강제 시작 (방장 권한)
+     * 강제 시작 (방장 권한)
      */
     public void forceStart() {
         this.status = DiscussionStatus.IN_PROGRESS;
@@ -213,5 +203,15 @@ public class BookDiscussionRoom {
      */
     public void finish() {
         this.status = DiscussionStatus.FINISHED;
+    }
+
+    /**
+     * 예상 종료 시간 계산
+     */
+    public LocalDateTime getEstimatedEndTime() {
+        if (this.discussionStartTime == null || this.estimatedDurationMinutes == null) {
+            return null;
+        }
+        return this.discussionStartTime.plusMinutes(this.estimatedDurationMinutes);
     }
 }
