@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +39,8 @@ public class BookSearchController {
     })
     @GetMapping("/search")
     public ResponseEntity<?> searchBooks(
+            HttpSession session,
+
             @Parameter(description = "검색어", required = true, example = "미움받을 용기")
             @RequestParam String query,
 
@@ -54,6 +57,14 @@ public class BookSearchController {
             @RequestParam(defaultValue = "accuracy") String sort) {
 
         try {
+            Long userId = (Long) session.getAttribute("id");
+            if (userId == null) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "로그인이 필요합니다");
+                return ResponseEntity.status(401).body(response);
+            }
+
             BookSearchRequest request = BookSearchRequest.builder()
                     .query(query)
                     .target(target)
@@ -62,7 +73,7 @@ public class BookSearchController {
                     .sort(sort)
                     .build();
 
-            BookSearchResponse searchResponse = bookSearchService.searchBooks(request);
+            BookSearchResponse searchResponse = bookSearchService.searchBooks(userId, request);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -134,14 +145,24 @@ public class BookSearchController {
     })
     @GetMapping("/keywords")
     public ResponseEntity<?> getSearchKeywords(
+            HttpSession session,
+
             @Parameter(description = "조회할 검색어 개수", example = "10")
             @RequestParam(defaultValue = "10") Integer limit) {
 
         try {
+            Long userId = (Long) session.getAttribute("id");
+            if (userId == null) {
+                Map<String, Object> response = new HashMap<>();
+                response.put("success", false);
+                response.put("message", "로그인이 필요합니다");
+                return ResponseEntity.status(401).body(response);
+            }
+
             List<com.example.Yuhbaek.dto.Home.SearchKeywordResponse> popularKeywords =
                     bookSearchService.getPopularKeywords(limit);
             List<com.example.Yuhbaek.dto.Home.SearchKeywordResponse> recentKeywords =
-                    bookSearchService.getRecentKeywords(limit);
+                    bookSearchService.getRecentKeywords(userId, limit);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);

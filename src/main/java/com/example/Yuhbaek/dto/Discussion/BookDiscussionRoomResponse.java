@@ -45,6 +45,12 @@ public class BookDiscussionRoomResponse {
     @Schema(description = "토론 시작 시간", example = "2025-01-28T19:00:00")
     private LocalDateTime discussionStartTime;
 
+    @Schema(description = "예상 토론 시간 (분)", example = "60")
+    private Integer estimatedDurationMinutes;
+
+    @Schema(description = "예상 종료 시간", example = "2025-01-28T20:00:00")
+    private LocalDateTime estimatedEndTime;
+
     @Schema(description = "토론방 상태", example = "WAITING")
     private String status;
 

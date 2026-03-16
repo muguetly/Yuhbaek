@@ -42,4 +42,7 @@ public class UserQuizHistory {
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime answeredAt; // 답변 시간
+
+    @Column(nullable = false, columnDefinition = "int default 0")
+    private int attemptCount = 0;
 }

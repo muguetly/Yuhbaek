@@ -61,4 +61,11 @@ public class BookDiscussionCreateRequest {
     @NotNull(message = "대화 규칙은 필수입니다")
     @Size(min = 1, max = 4, message = "대화 규칙은 최소 1개, 최대 4개까지 설정 가능합니다")
     private List<@NotBlank(message = "규칙은 빈 값일 수 없습니다") String> discussionRules;
+
+    // 기존 discussionRules 필드 아래에 추가
+    @Schema(description = "예상 토론 시간 (분 단위, 최소 10분 ~ 최대 300분)", example = "60")
+    @NotNull(message = "예상 토론 시간은 필수입니다")
+    @Min(value = 10, message = "최소 10분 이상이어야 합니다")
+    @Max(value = 300, message = "최대 300분(5시간)까지 설정 가능합니다")
+    private Integer estimatedDurationMinutes;
 }
