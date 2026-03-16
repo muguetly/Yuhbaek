@@ -32,6 +32,9 @@ public class AIChatRoom {
     @JoinColumn(name = "book_id", nullable = false)
     private AllBook book;
 
+    @Column(name = "genre", length = 50, nullable = false)
+    private String genre;
+
     @Column(name = "room_title", nullable = false)
     private String roomTitle;
 
@@ -54,6 +57,9 @@ public class AIChatRoom {
         if (updatedAt == null) updatedAt = LocalDateTime.now();
         if ((roomTitle == null || roomTitle.isBlank()) && book != null) {
             roomTitle = book.getTitle();
+        }
+        if (genre == null || genre.isBlank()) {
+            genre = "기타";
         }
     }
 

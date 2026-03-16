@@ -12,18 +12,17 @@ public interface EmotionLogRepository extends JpaRepository<EmotionLog, Long> {
 
     // (A) 감정 선택 → 장르 분포
     @Query("""
-        SELECT 
-            COALESCE(b.genre, '기타') as genre,
-            COUNT(e) as cnt
-        FROM EmotionLog e
-        JOIN AIChatRoom r ON r.roomId = e.roomId
-        JOIN r.book b
-        WHERE e.userId = :userId
-          AND e.emotionId = :emotionId
-          AND e.selectedAt BETWEEN :start AND :end
-        GROUP BY COALESCE(b.genre, '기타')
-        ORDER BY cnt DESC
-    """)
+    SELECT 
+        COALESCE(r.genre, '기타') as genre,
+        COUNT(e) as cnt
+    FROM EmotionLog e
+    JOIN AIChatRoom r ON r.roomId = e.roomId
+    WHERE e.userId = :userId
+      AND e.emotionId = :emotionId
+      AND e.selectedAt BETWEEN :start AND :end
+    GROUP BY COALESCE(r.genre, '기타')
+    ORDER BY cnt DESC
+""")
     List<Object[]> countGenresByEmotion(
             @Param("userId") Long userId,
             @Param("emotionId") Integer emotionId,
@@ -33,18 +32,17 @@ public interface EmotionLogRepository extends JpaRepository<EmotionLog, Long> {
 
     // (B) 장르 선택 → 감정 분포
     @Query("""
-        SELECT 
-            e.emotionId as emotionId,
-            COUNT(e) as cnt
-        FROM EmotionLog e
-        JOIN AIChatRoom r ON r.roomId = e.roomId
-        JOIN r.book b
-        WHERE e.userId = :userId
-          AND COALESCE(b.genre, '기타') = :genre
-          AND e.selectedAt BETWEEN :start AND :end
-        GROUP BY e.emotionId
-        ORDER BY cnt DESC
-    """)
+    SELECT 
+        e.emotionId as emotionId,
+        COUNT(e) as cnt
+    FROM EmotionLog e
+    JOIN AIChatRoom r ON r.roomId = e.roomId
+    WHERE e.userId = :userId
+      AND COALESCE(r.genre, '기타') = :genre
+      AND e.selectedAt BETWEEN :start AND :end
+    GROUP BY e.emotionId
+    ORDER BY cnt DESC
+""")
     List<Object[]> countEmotionsByGenre(
             @Param("userId") Long userId,
             @Param("genre") String genre,

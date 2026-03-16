@@ -21,6 +21,20 @@ public class CatalogService {
     private final KakaoBookClient kakaoBookClient;
     private final BookSerchRepository bookSerchRepository;
 
+    public List<String> getAvailableGenres() {
+        List<String> genres = bookSerchRepository.findDistinctGenres();
+
+        if (genres == null || genres.isEmpty()) {
+            return List.of(
+                    "소설", "에세이", "시", "자기계발", "인문",
+                    "경제경영", "과학", "역사", "사회", "예술",
+                    "IT", "아동", "청소년", "여행", "건강", "기타"
+            );
+        }
+
+        return genres;
+    }
+
     public CatalogService(KakaoBookClient kakaoBookClient, BookSerchRepository bookSerchRepository) {
         this.kakaoBookClient = kakaoBookClient;
         this.bookSerchRepository = bookSerchRepository;
