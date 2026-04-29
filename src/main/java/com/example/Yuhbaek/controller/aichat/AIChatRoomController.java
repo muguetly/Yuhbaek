@@ -1,5 +1,6 @@
 package com.example.Yuhbaek.controller.aichat;
 
+import com.example.Yuhbaek.common.ApiResponse;
 import com.example.Yuhbaek.dto.aichat.AIChatRoomCreateRequest;
 import com.example.Yuhbaek.dto.aichat.AIChatRoomResponse;
 import com.example.Yuhbaek.service.aichat.AIChatRoomService;
@@ -9,10 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.HashMap;
-import java.util.Map;
-
+import java.util.List;
 @RestController
 @RequestMapping("/api/aichat/rooms")
 @RequiredArgsConstructor
@@ -27,31 +25,20 @@ public class AIChatRoomController {
     public ResponseEntity<?> createRoom(@RequestBody AIChatRoomCreateRequest request) {
         try {
             AIChatRoomResponse response = aiChatRoomService.createRoom(request);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", true);
-            result.put("message", "AI 채팅방이 생성되었습니다.");
-            result.put("data", response);
-
-            return ResponseEntity.ok(result);
-
+            return ResponseEntity.ok(ApiResponse.ok("AI 채팅방이 생성되었습니다.", response));
         } catch (IllegalArgumentException e) {
             log.error("채팅방 생성 실패: {}", e.getMessage());
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", e.getMessage());
-
-            return ResponseEntity.badRequest().body(result);
-
+            return ResponseEntity.badRequest().body(ApiResponse.fail(e.getMessage()));
         } catch (Exception e) {
             log.error("채팅방 생성 실패", e);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", "채팅방 생성 중 오류가 발생했습니다.");
-
-            return ResponseEntity.status(500).body(result);
+            return ResponseEntity.status(500).body(ApiResponse.fail("채팅방 생성 중 오류가 발생했습니다."));
         }
     }
+    @GetMapping("/rooms")
+    public ResponseEntity<?> getRooms(
+            @RequestParam(required = false) String status
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(List.of()));
+    }
+
 }

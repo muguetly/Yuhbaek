@@ -47,6 +47,9 @@ public class UserReadCompletion {
     @Column(name = "completed_at", nullable = false, updatable = false)
     private LocalDateTime completedAt;
 
+    @Column(name = "room_id")
+    private Long roomId;
+
     public enum CompletionType {
         AI_CHAT,    // AI 채팅으로 완독
         GROUP_CHAT  // 그룹 토론으로 완독

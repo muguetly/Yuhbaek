@@ -3,6 +3,8 @@ package com.example.Yuhbaek.dto.diagnosis;
 import com.example.Yuhbaek.entity.thinking.ThinkingType;
 import lombok.*;
 
+import java.util.List;
+
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -23,4 +25,7 @@ public class DiagnosisLatestResponse {
     private ThinkingType growthType;
 
     private String summaryComment;
+
+    private List<String> conversationSummary;
+    private List<String> hashtags;
 }

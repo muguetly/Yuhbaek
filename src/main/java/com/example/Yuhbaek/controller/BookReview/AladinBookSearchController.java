@@ -1,7 +1,7 @@
 package com.example.Yuhbaek.controller.BookReview;
 
-import com.example.Yuhbaek.dto.BookReview.AladinBookSearchResponse;
 import com.example.Yuhbaek.service.BookReview.AladinBookSearchService;
+import com.example.Yuhbaek.dto.BookReview.AladinBookSearchResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -11,9 +11,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/aladin/books")
@@ -36,30 +33,13 @@ public class AladinBookSearchController {
             @RequestParam String query) {
         try {
             AladinBookSearchResponse response = aladinBookSearchService.searchBooks(query);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", true);
-            result.put("data", response);
-
-            return ResponseEntity.ok(result);
-
+            return ResponseEntity.ok(com.example.Yuhbaek.common.ApiResponse.ok(response));
         } catch (IllegalArgumentException e) {
             log.error("알라딘 책 검색 실패 (잘못된 요청): {}", e.getMessage());
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", e.getMessage());
-
-            return ResponseEntity.badRequest().body(result);
-
+            return ResponseEntity.badRequest().body(com.example.Yuhbaek.common.ApiResponse.fail(e.getMessage()));
         } catch (Exception e) {
             log.error("알라딘 책 검색 실패: {}", e.getMessage(), e);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", "책 검색 중 오류가 발생했습니다.");
-
-            return ResponseEntity.status(500).body(result);
+            return ResponseEntity.status(500).body(com.example.Yuhbaek.common.ApiResponse.fail("책 검색 중 오류가 발생했습니다."));
         }
     }
 }

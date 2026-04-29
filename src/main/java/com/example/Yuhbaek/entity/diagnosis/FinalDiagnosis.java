@@ -85,6 +85,13 @@ public class FinalDiagnosis {
     @Column(name = "summary_comment", columnDefinition = "TEXT")
     private String summaryComment;
 
+    // 추가된 필드
+    @Column(name = "conversation_summary_json", columnDefinition = "TEXT")
+    private String conversationSummaryJson;
+
+    @Column(name = "hashtags_json", columnDefinition = "TEXT")
+    private String hashtagsJson;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

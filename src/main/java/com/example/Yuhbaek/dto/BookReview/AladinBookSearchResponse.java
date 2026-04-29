@@ -17,6 +17,7 @@ public class AladinBookSearchResponse {
     @AllArgsConstructor
     @Builder
     public static class BookItem {
+        private String isbn;
         private String title;
         private String author;
         private String publisher;

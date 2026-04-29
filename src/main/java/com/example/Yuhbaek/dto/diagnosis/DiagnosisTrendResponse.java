@@ -10,13 +10,6 @@ import java.util.List;
 @Builder
 public class DiagnosisTrendResponse {
 
-    private List<String> books;
-
-    private List<Integer> emotionScores;
-    private List<Integer> analysisScores;
-    private List<Integer> criticismScores;
-    private List<Integer> empathyScores;
-    private List<Integer> creativityScores;
-
+    private List<DiagnosisTrendItemResponse> items;
     private DiagnosisTrendSummaryResponse summary;
 }

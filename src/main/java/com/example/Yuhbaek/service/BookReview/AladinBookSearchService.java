@@ -22,14 +22,25 @@ public class AladinBookSearchService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
-     * 책 제목으로 검색
+     * 책 제목으로 검색 (독후감 작성용)
      */
     public AladinBookSearchResponse searchBooks(String query) {
+        return search(query, "Title");
+    }
+
+    /**
+     * 키워드로 검색 (추천용)
+     */
+    public AladinBookSearchResponse searchBooksByKeyword(String query) {
+        return search(query, "Keyword");
+    }
+
+    private AladinBookSearchResponse search(String query, String queryType) {
         try {
             String url = "http://www.aladin.co.kr/ttb/api/ItemSearch.aspx"
                     + "?ttbkey=" + aladinApiConfig.getApiKey()
                     + "&Query=" + query
-                    + "&QueryType=Title"
+                    + "&QueryType=" + queryType
                     + "&MaxResults=10"
                     + "&start=1"
                     + "&SearchTarget=Book"
@@ -46,7 +57,7 @@ public class AladinBookSearchService {
             return parseResponse(responseBody);
 
         } catch (Exception e) {
-            log.error("알라딘 책 검색 실패: {}", e.getMessage(), e);
+            log.error("알라딘 책 검색 실패 [queryType={}]: {}", queryType, e.getMessage(), e);
             throw new RuntimeException("책 검색 중 오류가 발생했습니다.", e);
         }
     }
@@ -56,7 +67,6 @@ public class AladinBookSearchService {
      */
     private AladinBookSearchResponse parseResponse(String responseBody) {
         try {
-            // 알라딘 응답이 완전한 JSON이 아닐 수 있어서 앞뒤 정리
             String cleanedBody = responseBody.trim();
             if (cleanedBody.endsWith(";")) {
                 cleanedBody = cleanedBody.substring(0, cleanedBody.length() - 1);

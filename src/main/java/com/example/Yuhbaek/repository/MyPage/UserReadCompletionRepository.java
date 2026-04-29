@@ -17,6 +17,7 @@ public interface UserReadCompletionRepository extends JpaRepository<UserReadComp
     // 특정 책 완독 여부 확인
     boolean existsByUserAndBookIsbn(UserEntity user, String bookIsbn);
 
+
     // 특정 책 완독 정보 조회
     Optional<UserReadCompletion> findByUserAndBookIsbn(UserEntity user, String bookIsbn);
 }

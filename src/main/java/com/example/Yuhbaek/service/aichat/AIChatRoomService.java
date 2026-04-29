@@ -14,10 +14,15 @@ import com.example.Yuhbaek.repository.aichat.AIChatMessageRepository;
 import com.example.Yuhbaek.repository.aichat.AIChatRoomRepository;
 import com.example.Yuhbaek.repository.thinking.ThinkingAnalysisRepository;
 import com.example.Yuhbaek.repository.topic.TopicRepository;
+import com.example.Yuhbaek.service.rag.EmbeddingService;
+import com.example.Yuhbaek.service.rag.PineconeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +35,8 @@ public class AIChatRoomService {
     private final BookReviewRepository bookReviewRepository;
     private final ThinkingAnalysisRepository thinkingAnalysisRepository;
     private final AIChatGenerationService aiChatGenerationService;
+    private final EmbeddingService embeddingService;
+    private final PineconeService pineconeService;
 
     @Transactional
     public AIChatRoomResponse createRoom(AIChatRoomCreateRequest request) {
@@ -56,7 +63,33 @@ public class AIChatRoomService {
 
         AIChatRoom savedRoom = aiChatRoomRepository.save(room);
 
-        String openingMessage = aiChatGenerationService.generateOpeningMessage(review, analysis, topic);
+        // Pinecone에서 과거 유사 요약본 검색
+        List<Map<String, Object>> pastSummaries = List.of();
+        try {
+            String currentText = review.getContent();
+            if (currentText != null && !currentText.isBlank()) {
+                List<Double> currentVector = embeddingService.embed(currentText);
+                List<Map<String, Object>> results = pineconeService.query(
+                        currentVector,
+                        3,
+                        String.valueOf(request.getUserId())
+                );
+                // 현재 독후감 자신은 제외
+                String currentReviewId = "review_" + request.getReviewId();
+                pastSummaries = results.stream()
+                        .filter(p -> !p.get("id").equals(currentReviewId))
+                        .toList();
+
+                log.info("채팅 시작 과거 패턴 검색 완료 - userId: {}, 결과: {}개",
+                        request.getUserId(), pastSummaries.size());
+            }
+        } catch (Exception e) {
+            log.warn("Pinecone 검색 실패 - 기본 첫 질문으로 진행", e);
+        }
+
+        // 과거 패턴 반영해서 첫 질문 생성
+        String openingMessage = aiChatGenerationService.generateOpeningMessage(
+                review, analysis, topic, pastSummaries);
 
         AIChatMessage firstAssistantMessage = AIChatMessage.builder()
                 .roomId(savedRoom.getId())

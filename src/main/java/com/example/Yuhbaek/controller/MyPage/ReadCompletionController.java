@@ -1,7 +1,6 @@
 package com.example.Yuhbaek.controller.MyPage;
 
 import com.example.Yuhbaek.dto.MyPage.ReadCompletionResponse;
-import com.example.Yuhbaek.service.MyPage.ReadCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -9,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.example.Yuhbaek.service.MyPage.ReadCompletionService;
 
 import java.util.HashMap;
 import java.util.List;

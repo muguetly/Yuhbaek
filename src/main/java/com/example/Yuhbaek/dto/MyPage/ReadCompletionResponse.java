@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 public class ReadCompletionResponse {
 
     private Long id;
+    private Long roomId;
+
     private String bookIsbn;
     private String bookTitle;
     private String bookAuthor;

@@ -1,5 +1,6 @@
 package com.example.Yuhbaek.controller.aichat;
 
+import com.example.Yuhbaek.common.ApiResponse;
 import com.example.Yuhbaek.dto.aichat.AIChatExchangeResponse;
 import com.example.Yuhbaek.dto.aichat.AIChatMessageCreateRequest;
 import com.example.Yuhbaek.dto.aichat.AIChatMessageResponse;
@@ -12,9 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/aichat/rooms/{roomId}/messages")
@@ -33,31 +32,13 @@ public class AIChatMessageController {
             @RequestBody AIChatMessageCreateRequest request) {
         try {
             AIChatExchangeResponse response = aiChatMessageService.sendMessage(roomId, request);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", true);
-            result.put("message", "메시지가 전송되었습니다.");
-            result.put("data", response);
-
-            return ResponseEntity.ok(result);
-
+            return ResponseEntity.ok(ApiResponse.ok("메시지가 전송되었습니다.", response));
         } catch (IllegalArgumentException e) {
             log.error("메시지 전송 실패: {}", e.getMessage());
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", e.getMessage());
-
-            return ResponseEntity.badRequest().body(result);
-
+            return ResponseEntity.badRequest().body(ApiResponse.fail(e.getMessage()));
         } catch (Exception e) {
             log.error("메시지 전송 실패", e);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", "메시지 전송 중 오류가 발생했습니다.");
-
-            return ResponseEntity.status(500).body(result);
+            return ResponseEntity.status(500).body(ApiResponse.fail("메시지 전송 중 오류가 발생했습니다."));
         }
     }
 
@@ -68,21 +49,10 @@ public class AIChatMessageController {
             @PathVariable Long roomId) {
         try {
             List<AIChatMessageResponse> responses = aiChatMessageService.getMessages(roomId);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", true);
-            result.put("data", responses);
-
-            return ResponseEntity.ok(result);
-
+            return ResponseEntity.ok(ApiResponse.ok(responses));
         } catch (Exception e) {
             log.error("메시지 조회 실패", e);
-
-            Map<String, Object> result = new HashMap<>();
-            result.put("success", false);
-            result.put("message", "메시지 조회 중 오류가 발생했습니다.");
-
-            return ResponseEntity.status(500).body(result);
+            return ResponseEntity.status(500).body(ApiResponse.fail("메시지 조회 중 오류가 발생했습니다."));
         }
     }
 }
