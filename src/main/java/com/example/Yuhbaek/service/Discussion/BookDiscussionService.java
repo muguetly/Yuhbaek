@@ -1,10 +1,14 @@
 package com.example.Yuhbaek.service.Discussion;
 
-import com.example.Yuhbaek.dto.Discussion.*;
+import com.example.Yuhbaek.dto.Discussion.BookDiscussionCreateRequest;
+import com.example.Yuhbaek.dto.Discussion.BookDiscussionRoomResponse;
+import com.example.Yuhbaek.dto.Discussion.DiscussionMessageDto;
+import com.example.Yuhbaek.dto.Discussion.ParticipantDto;
+import com.example.Yuhbaek.dto.Discussion.ParticipantReadyResponse;
 import com.example.Yuhbaek.entity.Discussion.BookDiscussionRoom;
 import com.example.Yuhbaek.entity.Discussion.DiscussionMessage;
 import com.example.Yuhbaek.entity.Discussion.DiscussionParticipant;
-import com.example.Yuhbaek.entity.MyPage.UserReadCompletion.CompletionType;
+import com.example.Yuhbaek.entity.MyPage.UserReadCompletion;
 import com.example.Yuhbaek.entity.SignUp.UserEntity;
 import com.example.Yuhbaek.repository.Discussion.BookDiscussionRoomRepository;
 import com.example.Yuhbaek.repository.Discussion.DiscussionMessageRepository;
@@ -38,7 +42,7 @@ public class BookDiscussionService {
     @Transactional
     public BookDiscussionRoomResponse createDiscussionRoom(BookDiscussionCreateRequest request) {
         UserEntity host = userRepository.findById(request.getHostId())
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         BookDiscussionRoom discussionRoom = BookDiscussionRoom.builder()
                 .bookTitle(request.getBookTitle())
@@ -161,7 +165,7 @@ public class BookDiscussionService {
     @Transactional(readOnly = true)
     public BookDiscussionRoomResponse getDiscussionRoom(Long roomId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         discussionRoom.updateStatus();
 
@@ -174,23 +178,23 @@ public class BookDiscussionService {
     @Transactional
     public BookDiscussionRoomResponse joinDiscussionRoom(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         discussionRoom.updateStatus();
 
         if (participantRepository.findByDiscussionRoomAndUserAndIsActiveTrue(discussionRoom, user).isPresent()) {
-            throw new IllegalStateException("이미 참여 중인 토론방입니다");
+            throw new IllegalStateException("이미 참여 중인 토론방입니다.");
         }
 
         if (discussionRoom.isFull()) {
-            throw new IllegalStateException("토론방 인원이 가득 찼습니다");
+            throw new IllegalStateException("토론방 인원이 가득 찼습니다.");
         }
 
         if (discussionRoom.getStatus() == BookDiscussionRoom.DiscussionStatus.FINISHED) {
-            throw new IllegalStateException("종료된 토론방입니다");
+            throw new IllegalStateException("종료된 토론방입니다.");
         }
 
         DiscussionParticipant participant = DiscussionParticipant.builder()
@@ -224,14 +228,14 @@ public class BookDiscussionService {
     @Transactional
     public void leaveDiscussionRoom(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         DiscussionParticipant participant = participantRepository
                 .findByDiscussionRoomAndUserAndIsActiveTrue(discussionRoom, user)
-                .orElseThrow(() -> new IllegalStateException("참여하지 않은 토론방입니다"));
+                .orElseThrow(() -> new IllegalStateException("참여하지 않은 토론방입니다."));
 
         participant.leave();
         participantRepository.save(participant);
@@ -256,10 +260,10 @@ public class BookDiscussionService {
     @Transactional
     public void deleteDiscussionRoom(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         if (!discussionRoom.getHost().getId().equals(userId)) {
-            throw new IllegalStateException("방장만 토론방을 삭제할 수 있습니다");
+            throw new IllegalStateException("방장만 토론방을 삭제할 수 있습니다.");
         }
 
         discussionRoomRepository.delete(discussionRoom);
@@ -273,7 +277,7 @@ public class BookDiscussionService {
     @Transactional(readOnly = true)
     public List<BookDiscussionRoomResponse> getMyRooms(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         List<DiscussionParticipant> participants = participantRepository.findByUserAndIsActiveTrue(user);
 
@@ -290,7 +294,7 @@ public class BookDiscussionService {
     @Transactional(readOnly = true)
     public List<DiscussionMessageDto> getDiscussionMessages(Long roomId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         List<DiscussionMessage> messages = messageRepository.findByDiscussionRoomOrderByCreatedAtAsc(discussionRoom);
 
@@ -305,18 +309,18 @@ public class BookDiscussionService {
     @Transactional
     public ParticipantReadyResponse toggleReady(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         if (discussionRoom.getStatus() == BookDiscussionRoom.DiscussionStatus.IN_PROGRESS) {
-            throw new IllegalStateException("이미 시작된 토론방입니다");
+            throw new IllegalStateException("이미 시작된 토론방입니다.");
         }
 
         DiscussionParticipant participant = participantRepository
                 .findByDiscussionRoomAndUserAndIsActiveTrue(discussionRoom, user)
-                .orElseThrow(() -> new IllegalStateException("참여하지 않은 토론방입니다"));
+                .orElseThrow(() -> new IllegalStateException("참여하지 않은 토론방입니다."));
 
         participant.toggleReady();
         participantRepository.save(participant);
@@ -337,7 +341,6 @@ public class BookDiscussionService {
         DiscussionMessage savedSystemMessage = messageRepository.save(systemMessage);
         messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(savedSystemMessage));
 
-        // ✅ 시작 10분 전 이내 + 모든 참여자 레디 → 시작
         if (discussionRoom.areAllParticipantsReady() && discussionRoom.isWithinTenMinutesBeforeStart()) {
             discussionRoom.updateStatus();
             discussionRoomRepository.save(discussionRoom);
@@ -369,14 +372,14 @@ public class BookDiscussionService {
     @Transactional
     public BookDiscussionRoomResponse forceStart(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         if (!discussionRoom.getHost().getId().equals(userId)) {
-            throw new IllegalStateException("방장만 강제 시작할 수 있습니다");
+            throw new IllegalStateException("방장만 강제 시작할 수 있습니다.");
         }
 
         if (discussionRoom.getStatus() == BookDiscussionRoom.DiscussionStatus.IN_PROGRESS) {
-            throw new IllegalStateException("이미 시작된 토론방입니다");
+            throw new IllegalStateException("이미 시작된 토론방입니다.");
         }
 
         discussionRoom.forceStart();
@@ -402,7 +405,7 @@ public class BookDiscussionService {
     @Transactional(readOnly = true)
     public List<ParticipantDto> getParticipants(Long roomId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         List<DiscussionParticipant> participants =
                 participantRepository.findByDiscussionRoomAndIsActiveTrue(discussionRoom);
@@ -424,14 +427,14 @@ public class BookDiscussionService {
     @Transactional
     public void finishDiscussionRoom(Long roomId, Long userId) {
         BookDiscussionRoom discussionRoom = discussionRoomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다"));
+                .orElseThrow(() -> new IllegalArgumentException("토론방을 찾을 수 없습니다."));
 
         if (!discussionRoom.getHost().getId().equals(userId)) {
-            throw new IllegalStateException("방장만 토론방을 종료할 수 있습니다");
+            throw new IllegalStateException("방장만 토론방을 종료할 수 있습니다.");
         }
 
         if (discussionRoom.getStatus() == BookDiscussionRoom.DiscussionStatus.FINISHED) {
-            throw new IllegalStateException("이미 종료된 토론방입니다");
+            throw new IllegalStateException("이미 종료된 토론방입니다.");
         }
 
         discussionRoom.finish();
@@ -447,9 +450,7 @@ public class BookDiscussionService {
         messagingTemplate.convertAndSend("/topic/discussion/" + roomId, convertToMessageDto(finishMessage));
 
         if (discussionRoom.getBookIsbn() != null && !discussionRoom.getBookIsbn().isBlank()) {
-            // ✅ 방장 포함 전체 참여자 완독 처리
-            List<DiscussionParticipant> participants =
-                    participantRepository.findByDiscussionRoom(discussionRoom);
+            List<DiscussionParticipant> participants = participantRepository.findByDiscussionRoom(discussionRoom);
 
             participants.forEach(participant -> {
                 readCompletionService.markAsCompleted(
@@ -458,7 +459,8 @@ public class BookDiscussionService {
                         discussionRoom.getBookTitle(),
                         discussionRoom.getBookAuthor(),
                         discussionRoom.getBookCover(),
-                        CompletionType.GROUP_CHAT
+                        UserReadCompletion.CompletionType.GROUP_CHAT,
+                        roomId
                 );
             });
 

@@ -9,4 +9,5 @@ import lombok.*;
 public class AIChatExchangeResponse {
     private AIChatMessageResponse userMessage;
     private AIChatMessageResponse aiMessage;
+    private boolean finished;
 }

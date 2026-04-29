@@ -15,12 +15,15 @@ import com.example.Yuhbaek.repository.aichat.AIChatMessageRepository;
 import com.example.Yuhbaek.repository.aichat.AIChatRoomRepository;
 import com.example.Yuhbaek.repository.thinking.ThinkingAnalysisRepository;
 import com.example.Yuhbaek.repository.topic.TopicRepository;
+import com.example.Yuhbaek.service.rag.EmbeddingService;
+import com.example.Yuhbaek.service.rag.PineconeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -34,8 +37,16 @@ public class AIChatMessageService {
     private final TopicRepository topicRepository;
     private final AIChatGenerationService aiChatGenerationService;
 
+    private final EmbeddingService embeddingService;
+    private final PineconeService pineconeService;
+
     @Transactional
     public AIChatExchangeResponse sendMessage(Long roomId, AIChatMessageCreateRequest request) {
+
+        if (request == null || request.getContent() == null || request.getContent().trim().isEmpty()) {
+            throw new IllegalArgumentException("메시지 내용이 비어 있습니다.");
+        }
+
         AIChatRoom room = aiChatRoomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("채팅방을 찾을 수 없습니다."));
 
@@ -55,14 +66,34 @@ public class AIChatMessageService {
         AIChatMessage userMessage = AIChatMessage.builder()
                 .roomId(roomId)
                 .role(MessageRole.USER)
-                .content(request.getContent())
+                .content(request.getContent().trim())
                 .build();
 
         AIChatMessage savedUserMessage = aiChatMessageRepository.save(userMessage);
 
-        List<AIChatMessage> history = aiChatMessageRepository.findByRoomIdOrderByCreatedAtAsc(roomId);
+        List<AIChatMessage> history =
+                aiChatMessageRepository.findByRoomIdOrderByCreatedAtAsc(roomId);
 
-        String aiReply = aiChatGenerationService.generateReply(review, analysis, topic, history);
+        boolean allowPastComparison = shouldUsePastComparison(history);
+
+        List<Map<String, Object>> pastSummaries = List.of();
+
+        if (allowPastComparison) {
+            pastSummaries = searchPastSummaries(
+                    room.getUserId(),
+                    room.getReviewId(),
+                    request.getContent().trim()
+            );
+        }
+
+        String aiReply = aiChatGenerationService.generateReply(
+                review,
+                analysis,
+                topic,
+                history,
+                pastSummaries,
+                allowPastComparison
+        );
 
         AIChatMessage assistantMessage = AIChatMessage.builder()
                 .roomId(roomId)
@@ -70,22 +101,88 @@ public class AIChatMessageService {
                 .content(aiReply)
                 .build();
 
-        AIChatMessage savedAssistantMessage = aiChatMessageRepository.save(assistantMessage);
+        AIChatMessage savedAssistantMessage =
+                aiChatMessageRepository.save(assistantMessage);
+
+        boolean finished = false;
+
+        if (aiChatGenerationService.isClosingMessage(aiReply)) {
+            room.close();
+            aiChatRoomRepository.save(room);
+            finished = true;
+
+            log.info("채팅방 종료 - 5가지 사고유형 사용 완료, roomId: {}", roomId);
+        }
 
         log.info("AI 채팅 메시지 저장 완료 - roomId: {}", roomId);
 
         return AIChatExchangeResponse.builder()
                 .userMessage(toResponse(savedUserMessage))
                 .aiMessage(toResponse(savedAssistantMessage))
+                .finished(finished)
                 .build();
     }
 
     @Transactional(readOnly = true)
     public List<AIChatMessageResponse> getMessages(Long roomId) {
+        aiChatRoomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("채팅방을 찾을 수 없습니다."));
+
         return aiChatMessageRepository.findByRoomIdOrderByCreatedAtAsc(roomId)
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private boolean shouldUsePastComparison(List<AIChatMessage> history) {
+        long userCount = history.stream()
+                .filter(m -> m.getRole() == MessageRole.USER)
+                .count();
+
+        boolean alreadyUsedPastCompare = history.stream()
+                .filter(m -> m.getRole() == MessageRole.ASSISTANT)
+                .anyMatch(m -> m.getContent() != null && m.getContent().contains("[PAST_COMPARE]"));
+
+        if (userCount < 3) {
+            return false;
+        }
+
+        return !alreadyUsedPastCompare;
+    }
+
+    private List<Map<String, Object>> searchPastSummaries(
+            Long userId,
+            Long currentReviewId,
+            String currentUserAnswer
+    ) {
+        try {
+            if (currentUserAnswer == null || currentUserAnswer.isBlank()) {
+                return List.of();
+            }
+
+            List<Double> vector = embeddingService.embed(currentUserAnswer);
+
+            List<Map<String, Object>> results = pineconeService.query(
+                    vector,
+                    3,
+                    String.valueOf(userId)
+            );
+
+            String currentReviewVectorId = "review_" + currentReviewId;
+
+            List<Map<String, Object>> filtered = results.stream()
+                    .filter(item -> item.get("id") == null || !item.get("id").equals(currentReviewVectorId))
+                    .limit(2)
+                    .toList();
+
+            log.info("채팅 중 RAG 과거 요약 검색 완료 - userId: {}, 결과: {}개", userId, filtered.size());
+
+            return filtered;
+
+        } catch (Exception e) {
+            log.warn("채팅 중 RAG 검색 실패 - 일반 질문으로 진행", e);
+            return List.of();
+        }
     }
 
     private AIChatMessageResponse toResponse(AIChatMessage message) {
@@ -93,7 +190,7 @@ public class AIChatMessageService {
                 .id(message.getId())
                 .roomId(message.getRoomId())
                 .role(message.getRole())
-                .content(message.getContent())
+                .content(aiChatGenerationService.stripInternalTypeMarker(message.getContent()))
                 .createdAt(message.getCreatedAt())
                 .build();
     }

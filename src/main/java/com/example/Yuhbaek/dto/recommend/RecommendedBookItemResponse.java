@@ -8,6 +8,8 @@ import lombok.*;
 @Builder
 public class RecommendedBookItemResponse {
 
+    private String isbn;
+
     private String title;
     private String author;
     private String publisher;

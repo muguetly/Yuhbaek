@@ -54,7 +54,7 @@ public class EmailService {
         // 인증번호를 메모리에 저장 (5분 후 자동 삭제)
         saveAuthCode(toEmail, authCode);
 
-        log.info("인증번호 발송 완료: {}", toEmail);
+        log.info("인증번호 발송 완료: {} / 인증번호: {}", toEmail, authCode);
     }
 
     /**

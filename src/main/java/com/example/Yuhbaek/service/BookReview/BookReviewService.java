@@ -5,8 +5,6 @@ import com.example.Yuhbaek.dto.BookReview.BookReviewUpdateRequest;
 import com.example.Yuhbaek.dto.BookReview.BookReviewResponse;
 import com.example.Yuhbaek.entity.BookReview.BookReview;
 import com.example.Yuhbaek.repository.BookReview.BookReviewRepository;
-import com.example.Yuhbaek.service.thinking.ThinkingAnalysisService;
-import com.example.Yuhbaek.service.topic.TopicService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,8 +19,6 @@ import java.util.stream.Collectors;
 public class BookReviewService {
 
     private final BookReviewRepository bookReviewRepository;
-    private final ThinkingAnalysisService thinkingAnalysisService;
-    private final TopicService topicService;
 
     @Transactional
     public BookReviewResponse createReview(BookReviewCreateRequest request) {
@@ -47,10 +43,6 @@ public class BookReviewService {
 
         BookReview saved = bookReviewRepository.save(review);
         log.info("독후감 작성 완료 - 사용자 ID: {}, 책: {}", request.getUserId(), request.getBookTitle());
-
-        // 사고유형 분석 + 발제문 생성 자동 체이닝
-        thinkingAnalysisService.analyzeReview(saved.getId());
-        topicService.generateTopics(saved.getId());
 
         return toResponse(saved);
     }
